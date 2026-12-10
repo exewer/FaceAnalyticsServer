@@ -1,5 +1,13 @@
 # Face Analytics Server
 
+![C++17](https://img.shields.io/badge/Language-C%2B%2B17-00599C)
+![CMake](https://img.shields.io/badge/Build-CMake-064F8C)
+![OpenCV](https://img.shields.io/badge/OpenCV-Computer_Vision-43853D)
+![ONNX Runtime](https://img.shields.io/badge/ONNX-Runtime-blue)
+![SQLite](https://img.shields.io/badge/Database-SQLite-003B57)
+![CUDA](https://img.shields.io/badge/GPU-CUDA-76B900)
+![Windows](https://img.shields.io/badge/Platform-Windows-0078D6)
+
 A modular C++17 computer vision server demonstrating image processing, ONNX inference, HTTP integration and SQLite persistence.
 
 ## Features
