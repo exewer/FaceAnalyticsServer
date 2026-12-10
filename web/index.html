@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Face Analytics — загрузка</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --accent: #3d9cf0;
+      --text: #e7ecf3;
+      --muted: #8b9bb4;
+      --ok: #3dd68c;
+      --err: #f07178;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 8px; }
+    p.lead { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    label.btn, button {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 1rem;
+      cursor: pointer;
+      text-align: center;
+      flex: 1;
+      min-width: 140px;
+    }
+    label.btn { line-height: 1.2; }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    input[type=file] { display: none; }
+    #preview {
+      max-width: 100%;
+      max-height: 240px;
+      border-radius: 8px;
+      display: none;
+      margin-top: 8px;
+    }
+    #status { color: var(--muted); font-size: 0.9rem; min-height: 1.2em; }
+    #status.err { color: var(--err); }
+    #status.ok { color: var(--ok); }
+    .person {
+      border-left: 3px solid var(--accent);
+      padding: 8px 12px;
+      margin: 8px 0;
+      background: rgba(61,156,240,0.08);
+      border-radius: 0 8px 8px 0;
+    }
+    .person strong { color: var(--accent); }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.75rem;
+      color: var(--muted);
+      max-height: 160px;
+      overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <h1>Face Analytics</h1>
+  <p class="lead">Сделайте фото или выберите файл — сервер определит пол, возраст, эмоцию и этнос.</p>
+
+  <div class="card">
+    <div class="row">
+      <label class="btn">
+        Камера / файл
+        <input type="file" id="file" accept="image/*" capture="environment" />
+      </label>
+      <button type="button" id="send" disabled>Отправить</button>
+    </div>
+    <img id="preview" alt="preview" />
+    <p id="status">Выберите изображение</p>
+  </div>
+
+  <div class="card" id="results" style="display:none">
+    <h2 style="font-size:1rem;margin:0 0 8px">Результат</h2>
+    <div id="people"></div>
+    <details>
+      <summary style="color:var(--muted);cursor:pointer">JSON</summary>
+      <pre id="raw"></pre>
+    </details>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('file');
+    const sendBtn = document.getElementById('send');
+    const preview = document.getElementById('preview');
+    const status = document.getElementById('status');
+    const results = document.getElementById('results');
+    const people = document.getElementById('people');
+    const raw = document.getElementById('raw');
+    let selected = null;
+
+    fileInput.addEventListener('change', () => {
+      selected = fileInput.files && fileInput.files[0];
+      sendBtn.disabled = !selected;
+      if (selected) {
+        preview.src = URL.createObjectURL(selected);
+        preview.style.display = 'block';
+        status.textContent = selected.name + ' (' + Math.round(selected.size / 1024) + ' KB)';
+        status.className = '';
+      }
+    });
+
+    function fileToJpegBlob(file, maxSide, quality) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let w = img.naturalWidth, h = img.naturalHeight;
+          const m = Math.max(w, h);
+          if (m > maxSide) {
+            const s = maxSide / m;
+            w = Math.round(w * s);
+            h = Math.round(h * s);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob((blob) => {
+            if (!blob) reject(new Error('canvas toBlob failed'));
+            else resolve(blob);
+          }, 'image/jpeg', quality);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image load failed')); };
+        img.src = url;
+      });
+    }
+
+    sendBtn.addEventListener('click', async () => {
+      if (!selected) return;
+      sendBtn.disabled = true;
+      status.textContent = 'Подготовка и отправка…';
+      status.className = '';
+      results.style.display = 'none';
+
+      try {
+        const blob = await fileToJpegBlob(selected, 1600, 0.92);
+        const fd = new FormData();
+        const name = (selected.name || 'photo.jpg').replace(/\.heic$/i, '.jpg').replace(/\.heif$/i, '.jpg');
+        fd.append('file', blob, name.endsWith('.jpg') || name.endsWith('.jpeg') ? name : 'photo.jpg');
+
+        status.textContent = 'Анализ на сервере…';
+        const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+        const data = await res.json();
+        raw.textContent = JSON.stringify(data, null, 2);
+        results.style.display = 'block';
+
+        if (!data.ok) {
+          status.textContent = data.error || 'Ошибка анализа';
+          status.className = 'err';
+          people.innerHTML = '';
+        } else {
+          status.textContent = 'Готово: лиц ' + data.faces_detected + ', сохранено ' + data.faces_saved;
+          status.className = 'ok';
+          people.innerHTML = (data.people || []).map(p =>
+            '<div class="person"><strong>[' + p.nickname + ']</strong> ' +
+            p.gender + ', ' + p.age + ' y<br/>' +
+            p.ethnicity + ' | ' + p.emotion +
+            ' (' + Math.round((p.emotion_confidence || 0) * 100) + '%)</div>'
+          ).join('') || '<p style="color:var(--muted)">Лица не сохранены (фильтр confidence)</p>';
+        }
+      } catch (e) {
+        status.textContent = 'Ошибка: ' + e.message;
+        status.className = 'err';
+      }
+      sendBtn.disabled = !selected;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+# Build and local development
+/build/
+/out/
+/.vs/
+.vscode/
+.idea/
+CMakeUserPresets.json
+*.exe
+*.dll
+*.lib
+*.obj
+*.pdb
+*.so
+*.dylib
+*.a
+# Model weights and local SDK copies
+/models/*.onnx
+/libs/
+# Private runtime data
+/input_images/
+/processed_images/
+/output_images/
+/uploads/
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+# Local secrets
+.env
+.env.*
+!.env.example
+*.log

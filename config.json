@@ -1,0 +1,32 @@
+{
+  "yunet_score_threshold": 0.45,
+  "yunet_nms_threshold": 0.3,
+  "yunet_top_k": 5000,
+  "min_face_size_px": 24,
+  "dedup_iou_threshold": 0.4,
+
+  "min_gender_confidence": 0.50,
+  "min_emotion_confidence": 0.35,
+  "min_ethnicity_confidence": 0.0,
+  "skip_low_confidence": false,
+
+  "jpeg_quality": 90,
+
+  "http_enabled": true,
+  "http_bind": "0.0.0.0",
+  "http_port": 8080,
+
+  "model_yunet": "face_detection_yunet_2023mar.onnx",
+  "model_fairface": "fairface.onnx",
+  "model_emotion": "emotion-ferplus-8.onnx",
+  "model_age_gender": "age_efficientnet_b2.onnx",
+
+  "yolo_enabled": true,
+  "model_yolo": "yolo26n.onnx",
+  "yolo_conf_threshold": 0.25,
+  "yolo_iou_threshold": 0.45,
+  "yolo_input_size": 640,
+
+  "attribute_replicas": 8,
+  "sequential_attrs": false
+}
